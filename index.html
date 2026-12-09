@@ -1875,10 +1875,16 @@ signOutBtn?.addEventListener('click', async () => {
 });
 authClient.auth.onAuthStateChange((_event, session) => {
   showAuthState(session);
-  if (session?.user && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+  if (session?.user) {
+    maybeAutoRestoreCloud(session);
+    if (localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+  }
 });
 const { data: { session } } = await authClient.auth.getSession();
 showAuthState(session);
-if (session?.user && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+if (session?.user) {
+  maybeAutoRestoreCloud(session);
+  if (localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+}
 </script></body>
 </html>
