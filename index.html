@@ -1097,7 +1097,7 @@ body.ntp-open{overflow:hidden}
 
 <section class="view hidden" id="backup">
 <div class="panel"><h2 class="formtitle">Sauvegarder mes données</h2><p class="note">Exporte régulièrement un fichier JSON avec toutes tes journées, tes durées, tes kilomètres et tes remarques. Conserve ce fichier dans tes documents personnels.</p><button class="btn full" id="exportBtn">↓ EXPORTER MA SAUVEGARDE JSON</button></div>
-<div class="panel"><h2 class="formtitle">Sauvegarde en ligne avec mon compte</h2><p class="note">Envoie tes journées et tes tarifs dans ton espace personnel sécurisé. Cette action ne supprime pas les données du téléphone. Pour récupérer une sauvegarde sur un autre appareil, utilise le bouton de restauration.</p><p class="note" id="cloudBackupStatus">Connecte-toi avec Google pour utiliser la sauvegarde en ligne.</p><div class="btnrow"><button class="btn full" id="cloudBackupBtn" type="button">☁ SAUVEGARDER EN LIGNE</button><button class="btn secondary full" id="cloudRestoreBtn" type="button">↓ RÉCUPÉRER MES DONNÉES EN LIGNE</button></div></div>
+<div class="panel"><h2 class="formtitle">Sauvegarde en ligne avec mon compte</h2><p class="note">Tes journées et tes tarifs sont enregistrés dans ton espace personnel sécurisé. Sur un nouveau téléphone vide, ta sauvegarde est récupérée automatiquement après connexion Google. Les données déjà présentes sur le téléphone ne sont jamais remplacées automatiquement.</p><p class="note" id="cloudBackupStatus">Connecte-toi avec Google pour utiliser la sauvegarde en ligne.</p><div class="btnrow"><button class="btn full" id="cloudBackupBtn" type="button">☁ SAUVEGARDER EN LIGNE</button><button class="btn secondary full" id="cloudRestoreBtn" type="button">↓ RÉCUPÉRER MES DONNÉES EN LIGNE</button></div></div>
 <div class="panel"><h2 class="formtitle">Restaurer une sauvegarde</h2><p class="note">L'import remplace les relevés actuellement enregistrés. Exporte d'abord une sauvegarde récente si tu veux conserver les données présentes.</p><div class="field"><label for="importFile">Fichier de sauvegarde JSON</label><input id="importFile" type="file" accept=".json,application/json"></div><div class="btnrow"><button class="btn secondary full" id="importBtn">IMPORTER LA SAUVEGARDE</button></div></div>
 <div class="panel"><h2 class="formtitle">Données et confidentialité</h2><p class="note">Le site sert uniquement à ouvrir l’application. Tes journées sont enregistrées dans le stockage local de ce navigateur sur ce téléphone : elles ne sont pas envoyées au site. Si tu effaces les données du navigateur, elles peuvent disparaître : garde une sauvegarde JSON.</p><button class="btn danger" id="clearBtn">Effacer toutes les journées</button></div>
 </section>
@@ -1746,6 +1746,53 @@ function showAuthState(session) {
     if(cloudStatusEl) cloudStatusEl.textContent = 'Connecte-toi avec Google : les modifications seront ensuite sauvegardées automatiquement.';
     if(cloudBackupBtn) cloudBackupBtn.disabled = true;
     if(cloudRestoreBtn) cloudRestoreBtn.disabled = true;
+  }
+}
+let autoRestoreCheckedUserId = null;
+async function maybeAutoRestoreCloud(session) {
+  const user = session?.user;
+  if (!user || !navigator.onLine || typeof window.getCarnetLocalBackup !== 'function') return;
+  if (autoRestoreCheckedUserId === user.id) return;
+  const localBefore = window.getCarnetLocalBackup();
+  if (localBefore.days.length > 0 || localStorage.getItem(AUTO_PENDING_KEY)) {
+    autoRestoreCheckedUserId = user.id;
+    return;
+  }
+  if (cloudOperationBusy) {
+    setTimeout(() => maybeAutoRestoreCloud(session), 900);
+    return;
+  }
+  autoRestoreCheckedUserId = user.id;
+  cloudOperationBusy = true;
+  if (cloudBackupBtn) cloudBackupBtn.disabled = true;
+  if (cloudRestoreBtn) cloudRestoreBtn.disabled = true;
+  if (cloudStatusEl) cloudStatusEl.textContent = 'Recherche automatique de ta sauvegarde…';
+  try {
+    const { data, error } = await authClient.from('carnet_utilisateur')
+      .select('jours,tarif_repas,tarif_nuitee,updated_at')
+      .eq('user_id', user.id).maybeSingle();
+    if (error) throw error;
+    if (!data || !Array.isArray(data.jours)) {
+      if (cloudStatusEl) cloudStatusEl.textContent = 'Aucune ancienne sauvegarde trouvée pour ce compte. La sauvegarde automatique est activée.';
+      return;
+    }
+    const localNow = window.getCarnetLocalBackup();
+    if (localNow.days.length > 0 || localStorage.getItem(AUTO_PENDING_KEY)) {
+      if (cloudStatusEl) cloudStatusEl.textContent = 'Des données sont déjà présentes sur ce téléphone : récupération automatique ignorée pour les protéger.';
+      return;
+    }
+    if (typeof window.applyCarnetCloudBackup !== 'function') throw new Error('Fonction de restauration indisponible.');
+    window.applyCarnetCloudBackup(data);
+    localStorage.removeItem(AUTO_PENDING_KEY);
+    if (cloudStatusEl) cloudStatusEl.textContent = 'Récupération automatique terminée : ' + data.jours.length + ' journée(s) restaurée(s).';
+  } catch (error) {
+    autoRestoreCheckedUserId = null;
+    if (cloudStatusEl) cloudStatusEl.textContent = 'Récupération automatique impossible : ' + (error.message || 'connexion indisponible') + '. Réessaie en revenant dans l’application.';
+  } finally {
+    cloudOperationBusy = false;
+    if (cloudBackupBtn) cloudBackupBtn.disabled = !activeSession?.user;
+    if (cloudRestoreBtn) cloudRestoreBtn.disabled = !activeSession?.user;
+    if (localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
   }
 }
 async function cloudBackup(){
