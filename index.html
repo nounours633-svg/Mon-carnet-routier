@@ -1097,6 +1097,7 @@ body.ntp-open{overflow:hidden}
 
 <section class="view hidden" id="backup">
 <div class="panel"><h2 class="formtitle">Sauvegarder mes données</h2><p class="note">Exporte régulièrement un fichier JSON avec toutes tes journées, tes durées, tes kilomètres et tes remarques. Conserve ce fichier dans tes documents personnels.</p><button class="btn full" id="exportBtn">↓ EXPORTER MA SAUVEGARDE JSON</button></div>
+<div class="panel"><h2 class="formtitle">Sauvegarde en ligne avec mon compte</h2><p class="note">Envoie tes journées et tes tarifs dans ton espace personnel sécurisé. Cette action ne supprime pas les données du téléphone. Pour récupérer une sauvegarde sur un autre appareil, utilise le bouton de restauration.</p><p class="note" id="cloudBackupStatus">Connecte-toi avec Google pour utiliser la sauvegarde en ligne.</p><div class="btnrow"><button class="btn full" id="cloudBackupBtn" type="button">☁ SAUVEGARDER EN LIGNE</button><button class="btn secondary full" id="cloudRestoreBtn" type="button">↓ RÉCUPÉRER MES DONNÉES EN LIGNE</button></div></div>
 <div class="panel"><h2 class="formtitle">Restaurer une sauvegarde</h2><p class="note">L'import remplace les relevés actuellement enregistrés. Exporte d'abord une sauvegarde récente si tu veux conserver les données présentes.</p><div class="field"><label for="importFile">Fichier de sauvegarde JSON</label><input id="importFile" type="file" accept=".json,application/json"></div><div class="btnrow"><button class="btn secondary full" id="importBtn">IMPORTER LA SAUVEGARDE</button></div></div>
 <div class="panel"><h2 class="formtitle">Données et confidentialité</h2><p class="note">Le site sert uniquement à ouvrir l’application. Tes journées sont enregistrées dans le stockage local de ce navigateur sur ce téléphone : elles ne sont pas envoyées au site. Si tu effaces les données du navigateur, elles peuvent disparaître : garde une sauvegarde JSON.</p><button class="btn danger" id="clearBtn">Effacer toutes les journées</button></div>
 </section>
@@ -1159,6 +1160,8 @@ function dayPriceChips(x){const mr=storedRate(MEAL_RATE_KEY),nr=storedRate(NIGHT
 function normalizeDay(x){x={...x};const kind=String(x.dayKind??x.dayStatus??x.dayType??x.type??'').toLowerCase();const has=(k)=>Object.prototype.hasOwnProperty.call(x,k)&&x[k]!==null&&x[k]!=='';if(!has('leaveDays'))x.leaveDays=/cong|leave|vacance|paid/.test(kind)?1:0;if(!has('restDays'))x.restDays=/repos|rest|off|rtt/.test(kind)?1:0;if(!has('recoveryDays'))x.recoveryDays=/recup|récup|recovery/.test(kind)?1:0;x.leaveDays=Number(x.leaveDays)||0;x.restDays=Number(x.restDays)||0;x.recoveryDays=Number(x.recoveryDays)||0;return x}
 function load(){try{let d=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(d)?d.map(normalizeDay):[]}catch(e){return[]}}
 function save(){localStorage.setItem(KEY,JSON.stringify(days));renderAll()}
+window.getCarnetLocalBackup=()=>({days:days.map(x=>({...x})),tarif_repas:localStorage.getItem(MEAL_RATE_KEY),tarif_nuitee:localStorage.getItem(NIGHT_RATE_KEY)});
+window.applyCarnetCloudBackup=data=>{if(!data||!Array.isArray(data.jours))throw new Error('Sauvegarde en ligne invalide.');days=data.jours.map(x=>normalizeDay({...x,id:x.id||('d'+Date.now()+Math.random().toString(16).slice(2))}));localStorage.setItem(KEY,JSON.stringify(days));if(data.tarif_repas==null)localStorage.removeItem(MEAL_RATE_KEY);else localStorage.setItem(MEAL_RATE_KEY,String(data.tarif_repas));if(data.tarif_nuitee==null)localStorage.removeItem(NIGHT_RATE_KEY);else localStorage.setItem(NIGHT_RATE_KEY,String(data.tarif_nuitee));renderAll();};
 function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function today(){return iso(new Date())}
 function toTimeValue(v){const m=String(v??'').trim().match(/^(\d{1,2})\s*[:hH]\s*([0-5]?\d)$/);return m?String(Number(m[1])).padStart(2,'0')+':'+String(Number(m[2])).padStart(2,'0'):''}
@@ -1683,20 +1686,75 @@ const statusEl = document.getElementById('googleAuthStatus');
 const noteEl = document.getElementById('googleAuthNote');
 const signInBtn = document.getElementById('googleSignInBtn');
 const signOutBtn = document.getElementById('googleSignOutBtn');
+const cloudStatusEl = document.getElementById('cloudBackupStatus');
+const cloudBackupBtn = document.getElementById('cloudBackupBtn');
+const cloudRestoreBtn = document.getElementById('cloudRestoreBtn');
+let activeSession = null;
 function showAuthState(session) {
+  activeSession = session || null;
   const user = session?.user;
   if (user) {
     statusEl.textContent = 'Connecté' + (user.email ? ' · ' + user.email : '');
-    noteEl.textContent = 'Connexion Google active. Tes journées restent encore sur ce téléphone : la synchronisation en ligne sera ajoutée dans une étape séparée.';
+    noteEl.textContent = 'Connexion Google active. Tes journées restent sur ce téléphone tant que tu ne lances pas une sauvegarde en ligne.';
     signInBtn.hidden = true;
     signOutBtn.hidden = false;
+    if(cloudStatusEl) cloudStatusEl.textContent = 'Compte prêt : tu peux envoyer ou récupérer tes journées depuis cette rubrique.';
+    if(cloudBackupBtn) cloudBackupBtn.disabled = false;
+    if(cloudRestoreBtn) cloudRestoreBtn.disabled = false;
   } else {
     statusEl.textContent = 'Non connecté · Connexion Google disponible';
     noteEl.textContent = 'La connexion prépare ton compte. Tes journées restent pour le moment enregistrées sur ce téléphone.';
     signInBtn.hidden = false;
     signOutBtn.hidden = true;
+    if(cloudStatusEl) cloudStatusEl.textContent = 'Connecte-toi avec Google pour utiliser la sauvegarde en ligne.';
+    if(cloudBackupBtn) cloudBackupBtn.disabled = true;
+    if(cloudRestoreBtn) cloudRestoreBtn.disabled = true;
   }
 }
+async function cloudBackup(){
+  if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
+  if(typeof window.getCarnetLocalBackup!=='function'){alert('Impossible de lire les données du carnet.');return;}
+  const local=window.getCarnetLocalBackup();
+  if(!confirm('Envoyer '+local.days.length+' journée(s) et tes tarifs dans ton espace personnel en ligne ? Les données du téléphone seront conservées.'))return;
+  cloudBackupBtn.disabled=true;cloudRestoreBtn.disabled=true;
+  if(cloudStatusEl)cloudStatusEl.textContent='Envoi de la sauvegarde en cours…';
+  try{
+    const {error}=await authClient.from('carnet_utilisateur').upsert({
+      user_id:activeSession.user.id,
+      jours:local.days,
+      tarif_repas:local.tarif_repas,
+      tarif_nuitee:local.tarif_nuitee,
+      updated_at:new Date().toISOString()
+    },{onConflict:'user_id'});
+    if(error)throw error;
+    if(cloudStatusEl)cloudStatusEl.textContent='Sauvegarde en ligne effectuée : '+local.days.length+' journée(s). Les données du téléphone sont conservées.';
+    alert('Sauvegarde en ligne réussie ! Tes données sont toujours présentes sur ce téléphone.');
+  }catch(error){
+    if(cloudStatusEl)cloudStatusEl.textContent='Échec de la sauvegarde : '+(error.message||'erreur inconnue');
+    alert('La sauvegarde en ligne a échoué : '+(error.message||'erreur inconnue'));
+  }finally{cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
+}
+async function cloudRestore(){
+  if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
+  cloudBackupBtn.disabled=true;cloudRestoreBtn.disabled=true;
+  if(cloudStatusEl)cloudStatusEl.textContent='Recherche de ta sauvegarde en ligne…';
+  try{
+    const {data,error}=await authClient.from('carnet_utilisateur').select('jours,tarif_repas,tarif_nuitee,updated_at').eq('user_id',activeSession.user.id).maybeSingle();
+    if(error)throw error;
+    if(!data){if(cloudStatusEl)cloudStatusEl.textContent='Aucune sauvegarde en ligne trouvée pour ce compte.';alert('Aucune sauvegarde en ligne trouvée. Tu peux envoyer les données de ce téléphone avec le bouton « Sauvegarder en ligne ».');return;}
+    const count=Array.isArray(data.jours)?data.jours.length:0;
+    if(!confirm('Une sauvegarde contenant '+count+' journée(s) a été trouvée. La restauration remplacera les journées présentes sur ce téléphone. Es-tu sûr de vouloir continuer ?'))return;
+    if(typeof window.applyCarnetCloudBackup!=='function')throw new Error('Fonction de restauration indisponible.');
+    window.applyCarnetCloudBackup(data);
+    if(cloudStatusEl)cloudStatusEl.textContent='Restauration terminée : '+count+' journée(s) récupérée(s) depuis le '+new Date(data.updated_at).toLocaleString('fr-FR')+'.';
+    alert('Restauration terminée. Tes données en ligne ont été copiées sur ce téléphone.');
+  }catch(error){
+    if(cloudStatusEl)cloudStatusEl.textContent='Échec de la restauration : '+(error.message||'erreur inconnue');
+    alert('La restauration a échoué : '+(error.message||'erreur inconnue'));
+  }finally{cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
+}
+cloudBackupBtn?.addEventListener('click',cloudBackup);
+cloudRestoreBtn?.addEventListener('click',cloudRestore);
 signInBtn?.addEventListener('click', async () => {
   signInBtn.disabled = true;
   signInBtn.textContent = 'Ouverture de Google…';
