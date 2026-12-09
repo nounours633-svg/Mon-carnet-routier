@@ -1725,8 +1725,14 @@ async function runAutoCloudBackup() {
 window.addEventListener('carnet-local-data-changed', () => {
   localChangeVersion++; localStorage.setItem(AUTO_PENDING_KEY, '1'); scheduleAutoCloudBackup();
 });
-window.addEventListener('online', () => { if (localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500); });
+window.addEventListener('online', () => {
+  if (activeSession?.user) maybeAutoRestoreCloud(activeSession);
+  if (localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && activeSession?.user) maybeAutoRestoreCloud(activeSession);
+  if (!document.hidden && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+});
 function showAuthState(session) {
   activeSession = session || null;
   const user = session?.user;
@@ -1772,6 +1778,7 @@ async function maybeAutoRestoreCloud(session) {
       .select('jours,tarif_repas,tarif_nuitee,updated_at')
       .eq('user_id', user.id).maybeSingle();
     if (error) throw error;
+    if (activeSession?.user?.id !== user.id) return;
     if (!data || !Array.isArray(data.jours)) {
       if (cloudStatusEl) cloudStatusEl.textContent = 'Aucune ancienne sauvegarde trouvée pour ce compte. La sauvegarde automatique est activée.';
       return;
