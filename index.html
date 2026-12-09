@@ -1699,7 +1699,7 @@ function scheduleAutoCloudBackup(delay = 1200) {
 }
 async function runAutoCloudBackup() {
   if (!localStorage.getItem(AUTO_PENDING_KEY) || !activeSession?.user || !navigator.onLine) return;
-  if (autoBackupRunning || cloudOperationBusy) return;
+  if (autoBackupRunning || cloudOperationBusy) { scheduleAutoCloudBackup(1000); return; }
   autoBackupRunning = true; cloudOperationBusy = true;
   const versionAtStart = localChangeVersion;
   try {
@@ -1751,9 +1751,10 @@ function showAuthState(session) {
 async function cloudBackup(){
   if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
   if(cloudOperationBusy)return;
-  cloudOperationBusy=true;
   if(typeof window.getCarnetLocalBackup!=='function'){alert('Impossible de lire les données du carnet.');return;}
   const local=window.getCarnetLocalBackup();
+  cloudOperationBusy=true;
+  const manualVersion=localChangeVersion;
   cloudBackupBtn.disabled=true;cloudRestoreBtn.disabled=true;
   if(cloudStatusEl)cloudStatusEl.textContent='Vérification de ta sauvegarde en ligne…';
   try{
@@ -1773,12 +1774,13 @@ async function cloudBackup(){
       updated_at:new Date().toISOString()
     },{onConflict:'user_id'});
     if(error)throw error;
+    if(manualVersion===localChangeVersion)localStorage.removeItem(AUTO_PENDING_KEY);
     if(cloudStatusEl)cloudStatusEl.textContent='Sauvegarde en ligne effectuée : '+local.days.length+' journée(s). Les données du téléphone sont conservées.';
     alert('Sauvegarde en ligne réussie ! Tes données sont toujours présentes sur ce téléphone.');
   }catch(error){
     if(cloudStatusEl)cloudStatusEl.textContent='Échec de la sauvegarde : '+(error.message||'erreur inconnue');
     alert('La sauvegarde en ligne a échoué : '+(error.message||'erreur inconnue'));
-  }finally{cloudOperationBusy=false;cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
+  }finally{cloudOperationBusy=false;cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;if(localStorage.getItem(AUTO_PENDING_KEY))scheduleAutoCloudBackup(500);}
 }
 async function cloudRestore(){
   if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
