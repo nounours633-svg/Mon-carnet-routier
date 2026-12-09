@@ -1,11 +1,12 @@
 /* Mon Carnet Routier — historique chronologique des journées et tournées
    Mise à jour du 19/11/2026 — disposition fidèle à la maquette approuvée */
 
-const CACHE_NAME = 'mon-carnet-routier-v20261128-correctif-saisie-repas';
+const CACHE_NAME = 'mon-carnet-routier-v20261209-sauvegarde-cloud';
 
 const APP_FILES = [
   './',
   './index.html',
+  './cloud-sync.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
