@@ -1144,7 +1144,7 @@ function storedRate(key){const raw=localStorage.getItem(key);if(raw===null||Stri
 function dayPriceChips(x){const mr=storedRate(MEAL_RATE_KEY),nr=storedRate(NIGHT_RATE_KEY),meals=Number(x.meals)||0,nights=Number(x.nights)||0;let out='';if(nights)out+='<span class="chip">🛏 '+nights+' nuit(s)'+(nr===null?' · tarif à renseigner':' · '+money(nr))+'</span>';if(meals)out+='<span class="chip">🍴 '+meals+' repas'+(mr===null?' · tarif à renseigner':' · '+money(mr))+'</span>';return out}
 function normalizeDay(x){x={...x};const kind=String(x.dayKind??x.dayStatus??x.dayType??x.type??'').toLowerCase();const has=(k)=>Object.prototype.hasOwnProperty.call(x,k)&&x[k]!==null&&x[k]!=='';if(!has('leaveDays'))x.leaveDays=/cong|leave|vacance|paid/.test(kind)?1:0;if(!has('restDays'))x.restDays=/repos|rest|off|rtt/.test(kind)?1:0;if(!has('recoveryDays'))x.recoveryDays=/recup|récup|recovery/.test(kind)?1:0;x.leaveDays=Number(x.leaveDays)||0;x.restDays=Number(x.restDays)||0;x.recoveryDays=Number(x.recoveryDays)||0;return x}
 function load(){try{let d=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(d)?d.map(normalizeDay):[]}catch(e){return[]}}
-function save(){localStorage.setItem(KEY,JSON.stringify(days));renderAll()}
+function save(){localStorage.setItem(KEY,JSON.stringify(days));if(window.carnetCloud)window.carnetCloud.scheduleSync();renderAll()}
 function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function today(){return iso(new Date())}
 function toTimeValue(v){const m=String(v??'').trim().match(/^(\d{1,2})\s*[:hH]\s*([0-5]?\d)$/);return m?String(Number(m[1])).padStart(2,'0')+':'+String(Number(m[2])).padStart(2,'0'):''}
@@ -1621,6 +1621,7 @@ function saveRateEdit(){
   if(rate===null){alert('Saisis un tarif valide, égal ou supérieur à 0.');$(id).focus();return;}
   localStorage.setItem(key,String(rate));
  }
+ if(window.carnetCloud)window.carnetCloud.scheduleSync();
  renderAll();
  closeRateEditModal();
 }
@@ -1658,5 +1659,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { wind
  convert(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)convert(n)}))).observe(document.body,{childList:true,subtree:true});
  document.addEventListener('focusin',e=>{if(e.target.matches('input[type="time"]'))open(e.target)});
 })();
-</script></body>
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./cloud-sync.js"></script>
+</body>
 </html>
