@@ -876,10 +876,11 @@ body.ntp-open{overflow:hidden}
 </style><style id="google-auth-style">
 .google-account-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:10px 0 16px;padding:13px;border:1px solid #287fc2;border-radius:17px;background:linear-gradient(145deg,#10345e,#071a34);box-shadow:0 6px 16px #0004}
 .google-account-copy{min-width:0}.google-account-copy b{display:block;color:#fff;font-size:14px}.google-account-copy span{display:block;margin-top:4px;color:#d9ecff;font-size:11px}.google-account-copy small{display:block;margin-top:4px;color:#a9c9e8;font-size:9px;line-height:1.35}
-.google-auth-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 12px;border:1px solid #d5dbe4;border-radius:11px;background:#fff;color:#202124;font-size:12px;font-weight:800;white-space:nowrap}
-.google-g{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#4285f4;font-size:18px;font-weight:900}
+.google-auth-btn{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:1px solid #d5dbe4;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0003;cursor:pointer}
+.google-g{display:block;width:23px;height:23px}
+.google-g svg{display:block;width:100%;height:100%}
 .google-auth-out{grid-column:2;border:1px solid #3978a8;border-radius:9px;background:#0b2b52;color:#d9edff;padding:7px 10px;font-size:10px;font-weight:700}
-@media(max-width:420px){.google-account-panel{grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:6px 0 9px;padding:8px 9px;border-radius:12px}.google-account-copy b{font-size:12px}.google-account-copy span{font-size:10px;line-height:1.25}.google-account-copy small{display:none}.google-auth-btn{width:auto;min-height:36px;padding:6px 8px;gap:5px;font-size:10px;border-radius:9px}.google-g{width:18px;height:18px;font-size:15px}.google-auth-out{grid-column:2;justify-self:end;padding:5px 8px}}
+@media(max-width:420px){.google-account-panel{grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:6px 0 9px;padding:8px 9px;border-radius:12px}.google-account-copy b{font-size:12px}.google-account-copy span{font-size:10px;line-height:1.25}.google-account-copy small{display:none}.google-auth-btn{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%}.google-g{width:21px;height:21px}.google-auth-out{grid-column:2;justify-self:end;padding:5px 8px}}
 .google-account-panel.is-connected{grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:4px 0 7px;padding:5px 9px;border-color:#285b83;background:#0b2440;box-shadow:none;border-radius:10px}.google-account-panel.is-connected .google-account-copy b,.google-account-panel.is-connected .google-account-copy small{display:none}.google-account-panel.is-connected .google-account-copy span{margin:0;font-size:10px;line-height:1.2}.google-account-panel.is-connected .google-auth-out{grid-column:2;justify-self:end;padding:4px 7px;font-size:9px}
 </style>
 </head>
@@ -899,7 +900,7 @@ body.ntp-open{overflow:hidden}
 <section class="view" id="home">
 <section class="google-account-panel" aria-label="Compte Google">
   <div class="google-account-copy"><b>Compte Google</b><span id="googleAuthStatus">Non connecté · Connexion Google disponible</span><small id="googleAuthNote">La connexion prépare ton compte. Tes journées restent pour le moment enregistrées sur ce téléphone.</small></div>
-  <button type="button" id="googleSignInBtn" class="google-auth-btn"><span class="google-g">G</span> Continuer avec Google</button>
+  <button type="button" id="googleSignInBtn" class="google-auth-btn" aria-label="Se connecter avec Google" title="Se connecter avec Google"><span class="google-g" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5.1h6.5c3.8-3.5 6.1-8.6 6.1-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8L31 34.1c-1.8 1.2-4.1 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.9v5.3C9.3 39.5 16.1 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4V15H5.9a20 20 0 0 0 0 17.9l6.7-5.2z"/><path fill="#EA4335" d="M24 11.9c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.8 29.5 4 24 4 16.1 4 9.3 8.5 5.9 15l6.7 5.3c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg></span></button>
   <button type="button" id="googleSignOutBtn" class="google-auth-out" hidden>Se déconnecter</button>
 </section>
 
@@ -1873,7 +1874,7 @@ signInBtn?.addEventListener('click', async () => {
     statusEl.textContent = 'Connexion impossible';
     noteEl.textContent = error.message || 'Vérifie la configuration Google dans Supabase.';
     signInBtn.disabled = false;
-    signInBtn.innerHTML = '<span class="google-g">G</span> Continuer avec Google';
+    signInBtn.innerHTML = '<span class="google-g" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5.1h6.5c3.8-3.5 6.1-8.6 6.1-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8L31 34.1c-1.8 1.2-4.1 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.9v5.3C9.3 39.5 16.1 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4V15H5.9a20 20 0 0 0 0 17.9l6.7-5.2z"/><path fill="#EA4335" d="M24 11.9c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.8 29.5 4 24 4 16.1 4 9.3 8.5 5.9 15l6.7 5.3c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg></span>';
   }
 });
 signOutBtn?.addEventListener('click', async () => {
