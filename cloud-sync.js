@@ -9,6 +9,7 @@
   const MEAL_RATE_KEY = 'monCarnetRoutierMealRateV1';
   const NIGHT_RATE_KEY = 'monCarnetRoutierNightRateV1';
   const CLOUD_RECOVERY_KEY = 'monCarnetRoutierCloudRecoveryV1';
+  const LOCAL_OWNER_KEY = 'monCarnetRoutierCloudOwnerV1';
 
   let client = null;
   let currentUser = null;
@@ -117,6 +118,11 @@
     busy = true;
     setStatus('Synchronisation en cours…');
     try {
+      const localOwner = localStorage.getItem(LOCAL_OWNER_KEY);
+      if (localOwner && localOwner !== currentUser.id) {
+        setStatus('Ces données locales sont déjà associées à un autre compte. Aucune synchronisation n’a été effectuée pour protéger la confidentialité.', 'error');
+        return;
+      }
       const { data: remote, error: readError } = await client
         .from('carnet_utilisateur')
         .select('user_id, jours, tarif_repas, tarif_nuitee, updated_at')
@@ -161,6 +167,7 @@
       };
       const { error: writeError } = await client.from('carnet_utilisateur').upsert(payload, { onConflict: 'user_id' });
       if (writeError) throw writeError;
+      localStorage.setItem(LOCAL_OWNER_KEY, currentUser.id);
 
       window.dispatchEvent(new CustomEvent('carnet-cloud-restored'));
       const stamp = new Date().toLocaleString('fr-FR');
