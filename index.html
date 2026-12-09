@@ -1702,7 +1702,7 @@ signInBtn?.addEventListener('click', async () => {
   signInBtn.textContent = 'Ouverture de Google…';
   const { error } = await authClient.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: window.location.href.split('#')[0] }
+    options: { redirectTo: 'https://nounours633-svg.github.io/Mon-carnet-routier/' }
   });
   if (error) {
     statusEl.textContent = 'Connexion impossible';
