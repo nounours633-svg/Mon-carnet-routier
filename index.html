@@ -1715,10 +1715,17 @@ async function cloudBackup(){
   if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
   if(typeof window.getCarnetLocalBackup!=='function'){alert('Impossible de lire les données du carnet.');return;}
   const local=window.getCarnetLocalBackup();
-  if(!confirm('Envoyer '+local.days.length+' journée(s) et tes tarifs dans ton espace personnel en ligne ? Les données du téléphone seront conservées.'))return;
   cloudBackupBtn.disabled=true;cloudRestoreBtn.disabled=true;
-  if(cloudStatusEl)cloudStatusEl.textContent='Envoi de la sauvegarde en cours…';
+  if(cloudStatusEl)cloudStatusEl.textContent='Vérification de ta sauvegarde en ligne…';
   try{
+    const {data:existing,error:readError}=await authClient.from('carnet_utilisateur').select('jours').eq('user_id',activeSession.user.id).maybeSingle();
+    if(readError)throw readError;
+    const existingCount=Array.isArray(existing?.jours)?existing.jours.length:0;
+    const prompt=existing
+      ? 'Une sauvegarde en ligne existe déjà avec '+existingCount+' journée(s). Veux-tu la remplacer par les '+local.days.length+' journée(s) de ce téléphone ? Les données du téléphone seront conservées.'
+      : 'Envoyer '+local.days.length+' journée(s) et tes tarifs dans ton espace personnel en ligne ? Les données du téléphone seront conservées.';
+    if(!confirm(prompt))return;
+    if(cloudStatusEl)cloudStatusEl.textContent='Envoi de la sauvegarde en cours…';
     const {error}=await authClient.from('carnet_utilisateur').upsert({
       user_id:activeSession.user.id,
       jours:local.days,
