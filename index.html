@@ -873,7 +873,15 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #numericTimePicker .ntp-actions{display:flex;justify-content:space-between;margin-top:16px}
 #numericTimePicker .ntp-actions button{border:0;background:transparent;color:#287cf4;font-size:17px;font-weight:700;padding:10px 14px}
 body.ntp-open{overflow:hidden}
-</style></head>
+</style><style id="google-auth-style">
+.google-account-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:10px 0 16px;padding:13px;border:1px solid #287fc2;border-radius:17px;background:linear-gradient(145deg,#10345e,#071a34);box-shadow:0 6px 16px #0004}
+.google-account-copy{min-width:0}.google-account-copy b{display:block;color:#fff;font-size:14px}.google-account-copy span{display:block;margin-top:4px;color:#d9ecff;font-size:11px}.google-account-copy small{display:block;margin-top:4px;color:#a9c9e8;font-size:9px;line-height:1.35}
+.google-auth-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 12px;border:1px solid #d5dbe4;border-radius:11px;background:#fff;color:#202124;font-size:12px;font-weight:800;white-space:nowrap}
+.google-g{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#4285f4;font-size:18px;font-weight:900}
+.google-auth-out{grid-column:2;border:1px solid #3978a8;border-radius:9px;background:#0b2b52;color:#d9edff;padding:7px 10px;font-size:10px;font-weight:700}
+@media(max-width:420px){.google-account-panel{grid-template-columns:1fr}.google-auth-btn{width:100%}.google-auth-out{grid-column:1;justify-self:end}}
+</style>
+</head>
 <body>
 <header><div class="head"><div class="logo">🚛</div><div><h1>Mon Carnet Routier</h1><p>SIMPLE · RAPIDE · EFFICACE</p></div></div></header>
 <main>
@@ -888,6 +896,12 @@ body.ntp-open{overflow:hidden}
 </nav>
 
 <section class="view" id="home">
+<section class="google-account-panel" aria-label="Compte Google">
+  <div class="google-account-copy"><b>Compte Google</b><span id="googleAuthStatus">Non connecté · Connexion Google disponible</span><small id="googleAuthNote">La connexion prépare ton compte. Tes journées restent pour le moment enregistrées sur ce téléphone.</small></div>
+  <button type="button" id="googleSignInBtn" class="google-auth-btn"><span class="google-g">G</span> Continuer avec Google</button>
+  <button type="button" id="googleSignOutBtn" class="google-auth-out" hidden>Se déconnecter</button>
+</section>
+
 <div class="dashboard-layout"><div class="dashboard-main">
 <div class="dashboard-top-metrics">
 <button type="button" class="cockpit-metric driving" id="openDriveHoursModal" aria-label="Ajouter des heures de conduite"><span class="cockpit-icon">◉</span><div><small>Conduite</small><strong id="dashDrive">0 h 00</strong><span class="cockpit-period" id="dashDriveDay">Aujourd’hui : 0 h 00</span><span class="cockpit-period" id="dashDriveWeek">Semaine : 0 h 00</span><em>Toucher pour ajouter</em></div></button>
@@ -1658,5 +1672,53 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { wind
  convert(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)convert(n)}))).observe(document.body,{childList:true,subtree:true});
  document.addEventListener('focusin',e=>{if(e.target.matches('input[type="time"]'))open(e.target)});
 })();
+</script><script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const SUPABASE_URL = 'https://rkvyykgnohsoqnurzkvn.supabase.co';
+const SUPABASE_PUBLIC_KEY = 'sb_publishable_ITWXlEN1xzyzNyiuPnFbQw_4zcRlrE2';
+const authClient = createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+const statusEl = document.getElementById('googleAuthStatus');
+const noteEl = document.getElementById('googleAuthNote');
+const signInBtn = document.getElementById('googleSignInBtn');
+const signOutBtn = document.getElementById('googleSignOutBtn');
+function showAuthState(session) {
+  const user = session?.user;
+  if (user) {
+    statusEl.textContent = 'Connecté' + (user.email ? ' · ' + user.email : '');
+    noteEl.textContent = 'Connexion Google active. Tes journées restent encore sur ce téléphone : la synchronisation en ligne sera ajoutée dans une étape séparée.';
+    signInBtn.hidden = true;
+    signOutBtn.hidden = false;
+  } else {
+    statusEl.textContent = 'Non connecté · Connexion Google disponible';
+    noteEl.textContent = 'La connexion prépare ton compte. Tes journées restent pour le moment enregistrées sur ce téléphone.';
+    signInBtn.hidden = false;
+    signOutBtn.hidden = true;
+  }
+}
+signInBtn?.addEventListener('click', async () => {
+  signInBtn.disabled = true;
+  signInBtn.textContent = 'Ouverture de Google…';
+  const { error } = await authClient.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.href.split('#')[0] }
+  });
+  if (error) {
+    statusEl.textContent = 'Connexion impossible';
+    noteEl.textContent = error.message || 'Vérifie la configuration Google dans Supabase.';
+    signInBtn.disabled = false;
+    signInBtn.innerHTML = '<span class="google-g">G</span> Continuer avec Google';
+  }
+});
+signOutBtn?.addEventListener('click', async () => {
+  signOutBtn.disabled = true;
+  const { error } = await authClient.auth.signOut();
+  if (error) noteEl.textContent = error.message;
+  signOutBtn.disabled = false;
+});
+authClient.auth.onAuthStateChange((_event, session) => showAuthState(session));
+const { data: { session } } = await authClient.auth.getSession();
+showAuthState(session);
 </script></body>
 </html>
