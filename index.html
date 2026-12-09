@@ -1159,7 +1159,7 @@ function storedRate(key){const raw=localStorage.getItem(key);if(raw===null||Stri
 function dayPriceChips(x){const mr=storedRate(MEAL_RATE_KEY),nr=storedRate(NIGHT_RATE_KEY),meals=Number(x.meals)||0,nights=Number(x.nights)||0;let out='';if(nights)out+='<span class="chip">🛏 '+nights+' nuit(s)'+(nr===null?' · tarif à renseigner':' · '+money(nr))+'</span>';if(meals)out+='<span class="chip">🍴 '+meals+' repas'+(mr===null?' · tarif à renseigner':' · '+money(mr))+'</span>';return out}
 function normalizeDay(x){x={...x};const kind=String(x.dayKind??x.dayStatus??x.dayType??x.type??'').toLowerCase();const has=(k)=>Object.prototype.hasOwnProperty.call(x,k)&&x[k]!==null&&x[k]!=='';if(!has('leaveDays'))x.leaveDays=/cong|leave|vacance|paid/.test(kind)?1:0;if(!has('restDays'))x.restDays=/repos|rest|off|rtt/.test(kind)?1:0;if(!has('recoveryDays'))x.recoveryDays=/recup|récup|recovery/.test(kind)?1:0;x.leaveDays=Number(x.leaveDays)||0;x.restDays=Number(x.restDays)||0;x.recoveryDays=Number(x.recoveryDays)||0;return x}
 function load(){try{let d=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(d)?d.map(normalizeDay):[]}catch(e){return[]}}
-function save(){localStorage.setItem(KEY,JSON.stringify(days));renderAll()}
+function save(){localStorage.setItem(KEY,JSON.stringify(days));renderAll();window.dispatchEvent(new Event('carnet-local-data-changed'))}
 window.getCarnetLocalBackup=()=>({days:days.map(x=>({...x})),tarif_repas:localStorage.getItem(MEAL_RATE_KEY),tarif_nuitee:localStorage.getItem(NIGHT_RATE_KEY)});
 window.applyCarnetCloudBackup=data=>{if(!data||!Array.isArray(data.jours))throw new Error('Sauvegarde en ligne invalide.');days=data.jours.map(x=>normalizeDay({...x,id:x.id||('d'+Date.now()+Math.random().toString(16).slice(2))}));localStorage.setItem(KEY,JSON.stringify(days));if(data.tarif_repas==null)localStorage.removeItem(MEAL_RATE_KEY);else localStorage.setItem(MEAL_RATE_KEY,String(data.tarif_repas));if(data.tarif_nuitee==null)localStorage.removeItem(NIGHT_RATE_KEY);else localStorage.setItem(NIGHT_RATE_KEY,String(data.tarif_nuitee));renderAll();};
 function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -1639,6 +1639,7 @@ function saveRateEdit(){
   localStorage.setItem(key,String(rate));
  }
  renderAll();
+ window.dispatchEvent(new Event('carnet-local-data-changed'));
  closeRateEditModal();
 }
 $('rateEditClose').addEventListener('click',closeRateEditModal);$('rateEditCancel').addEventListener('click',closeRateEditModal);$('rateEditSave').addEventListener('click',saveRateEdit);
@@ -1690,15 +1691,51 @@ const cloudStatusEl = document.getElementById('cloudBackupStatus');
 const cloudBackupBtn = document.getElementById('cloudBackupBtn');
 const cloudRestoreBtn = document.getElementById('cloudRestoreBtn');
 let activeSession = null;
+let autoBackupTimer = null, autoBackupRunning = false, cloudOperationBusy = false, localChangeVersion = 0;
+const AUTO_PENDING_KEY = 'monCarnetRoutierCloudPendingV1';
+function scheduleAutoCloudBackup(delay = 1200) {
+  if (autoBackupTimer) clearTimeout(autoBackupTimer);
+  autoBackupTimer = setTimeout(() => { autoBackupTimer = null; runAutoCloudBackup(); }, delay);
+}
+async function runAutoCloudBackup() {
+  if (!localStorage.getItem(AUTO_PENDING_KEY) || !activeSession?.user || !navigator.onLine) return;
+  if (autoBackupRunning || cloudOperationBusy) return;
+  autoBackupRunning = true; cloudOperationBusy = true;
+  const versionAtStart = localChangeVersion;
+  try {
+    const local = window.getCarnetLocalBackup();
+    if (cloudStatusEl) cloudStatusEl.textContent = 'Sauvegarde automatique en cours…';
+    const { error } = await authClient.from('carnet_utilisateur').upsert({
+      user_id: activeSession.user.id, jours: local.days,
+      tarif_repas: local.tarif_repas, tarif_nuitee: local.tarif_nuitee,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) throw error;
+    if (versionAtStart === localChangeVersion) {
+      localStorage.removeItem(AUTO_PENDING_KEY);
+      if (cloudStatusEl) cloudStatusEl.textContent = 'Sauvegarde automatique à jour · ' + local.days.length + ' journée(s).';
+    }
+  } catch (error) {
+    if (cloudStatusEl) cloudStatusEl.textContent = 'Sauvegarde automatique en attente : ' + (error.message || 'connexion indisponible') + '. Elle sera retentée.';
+  } finally {
+    cloudOperationBusy = false; autoBackupRunning = false;
+    if (localStorage.getItem(AUTO_PENDING_KEY) && versionAtStart !== localChangeVersion && navigator.onLine) scheduleAutoCloudBackup(500);
+  }
+}
+window.addEventListener('carnet-local-data-changed', () => {
+  localChangeVersion++; localStorage.setItem(AUTO_PENDING_KEY, '1'); scheduleAutoCloudBackup();
+});
+window.addEventListener('online', () => { if (localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500); });
 function showAuthState(session) {
   activeSession = session || null;
   const user = session?.user;
   if (user) {
     statusEl.textContent = 'Connecté' + (user.email ? ' · ' + user.email : '');
-    noteEl.textContent = 'Connexion Google active. Tes journées restent sur ce téléphone tant que tu ne lances pas une sauvegarde en ligne.';
+    noteEl.textContent = 'Connexion Google active. Les modifications de ton carnet sont sauvegardées automatiquement en ligne dès que la connexion le permet.';
     signInBtn.hidden = true;
     signOutBtn.hidden = false;
-    if(cloudStatusEl) cloudStatusEl.textContent = 'Compte prêt : tu peux envoyer ou récupérer tes journées depuis cette rubrique.';
+    if(cloudStatusEl) cloudStatusEl.textContent = 'Sauvegarde automatique activée pour ce compte. Tu peux aussi lancer une sauvegarde ou une restauration manuelle.';
     if(cloudBackupBtn) cloudBackupBtn.disabled = false;
     if(cloudRestoreBtn) cloudRestoreBtn.disabled = false;
   } else {
@@ -1706,13 +1743,15 @@ function showAuthState(session) {
     noteEl.textContent = 'La connexion prépare ton compte. Tes journées restent pour le moment enregistrées sur ce téléphone.';
     signInBtn.hidden = false;
     signOutBtn.hidden = true;
-    if(cloudStatusEl) cloudStatusEl.textContent = 'Connecte-toi avec Google pour utiliser la sauvegarde en ligne.';
+    if(cloudStatusEl) cloudStatusEl.textContent = 'Connecte-toi avec Google : les modifications seront ensuite sauvegardées automatiquement.';
     if(cloudBackupBtn) cloudBackupBtn.disabled = true;
     if(cloudRestoreBtn) cloudRestoreBtn.disabled = true;
   }
 }
 async function cloudBackup(){
   if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
+  if(cloudOperationBusy)return;
+  cloudOperationBusy=true;
   if(typeof window.getCarnetLocalBackup!=='function'){alert('Impossible de lire les données du carnet.');return;}
   const local=window.getCarnetLocalBackup();
   cloudBackupBtn.disabled=true;cloudRestoreBtn.disabled=true;
@@ -1739,10 +1778,12 @@ async function cloudBackup(){
   }catch(error){
     if(cloudStatusEl)cloudStatusEl.textContent='Échec de la sauvegarde : '+(error.message||'erreur inconnue');
     alert('La sauvegarde en ligne a échoué : '+(error.message||'erreur inconnue'));
-  }finally{cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
+  }finally{cloudOperationBusy=false;cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
 }
 async function cloudRestore(){
   if(!activeSession?.user){alert('Connecte-toi d’abord avec Google.');return;}
+  if(cloudOperationBusy)return;
+  cloudOperationBusy=true;
   cloudBackupBtn.disabled=true;cloudRestoreBtn.disabled=true;
   if(cloudStatusEl)cloudStatusEl.textContent='Recherche de ta sauvegarde en ligne…';
   try{
@@ -1753,12 +1794,13 @@ async function cloudRestore(){
     if(!confirm('Une sauvegarde contenant '+count+' journée(s) a été trouvée. La restauration remplacera les journées présentes sur ce téléphone. Es-tu sûr de vouloir continuer ?'))return;
     if(typeof window.applyCarnetCloudBackup!=='function')throw new Error('Fonction de restauration indisponible.');
     window.applyCarnetCloudBackup(data);
+    localStorage.removeItem(AUTO_PENDING_KEY);
     if(cloudStatusEl)cloudStatusEl.textContent='Restauration terminée : '+count+' journée(s) récupérée(s) depuis le '+new Date(data.updated_at).toLocaleString('fr-FR')+'.';
     alert('Restauration terminée. Tes données en ligne ont été copiées sur ce téléphone.');
   }catch(error){
     if(cloudStatusEl)cloudStatusEl.textContent='Échec de la restauration : '+(error.message||'erreur inconnue');
     alert('La restauration a échoué : '+(error.message||'erreur inconnue'));
-  }finally{cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
+  }finally{cloudOperationBusy=false;cloudBackupBtn.disabled=false;cloudRestoreBtn.disabled=false;}
 }
 cloudBackupBtn?.addEventListener('click',cloudBackup);
 cloudRestoreBtn?.addEventListener('click',cloudRestore);
@@ -1782,8 +1824,12 @@ signOutBtn?.addEventListener('click', async () => {
   if (error) noteEl.textContent = error.message;
   signOutBtn.disabled = false;
 });
-authClient.auth.onAuthStateChange((_event, session) => showAuthState(session));
+authClient.auth.onAuthStateChange((_event, session) => {
+  showAuthState(session);
+  if (session?.user && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
+});
 const { data: { session } } = await authClient.auth.getSession();
 showAuthState(session);
+if (session?.user && localStorage.getItem(AUTO_PENDING_KEY)) scheduleAutoCloudBackup(500);
 </script></body>
 </html>
