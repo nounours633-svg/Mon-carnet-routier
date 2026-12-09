@@ -1415,6 +1415,7 @@ function renderHome(){renderDashboardPanels();syncQuickStats();let sel=$('homePe
 
 // Ancienne fonction renderHistory supprimée : la fonction complète située plus haut gère les modes Jour, Mois et Année.
 function renderAll(){renderHome();renderHistory();renderCalendar();fillYears()}
+window.addEventListener('carnet-cloud-restored',()=>{days=load();renderAll()});
 function fillYears(){let old=$('yearFilter').value;let ys=[...new Set(days.map(x=>x.date.slice(0,4)))].sort().reverse();$('yearFilter').innerHTML='<option value="all">Toutes les années</option>'+ys.map(y=>`<option value="${y}">${y}</option>`).join('');if(ys.includes(old))$('yearFilter').value=old}
 function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==v));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===v));if(v==='history')renderHistory();if(v==='calendar')renderCalendar();if(v==='home')renderHome()}
 
