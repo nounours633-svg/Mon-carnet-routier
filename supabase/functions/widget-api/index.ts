@@ -223,7 +223,7 @@ Deno.serve(async (req: Request) => {
         const merged = { ...existing, ...clean, date };
         if (existingIndex >= 0) days[existingIndex] = merged; else days.push(merged);
         const { error: saveError } = await admin.from("carnet_utilisateur")
-          .update({ jours: days, updated_at: now }).eq("user_id", credential.user_id);
+          .upsert({ user_id: credential.user_id, jours: days, updated_at: now }, { onConflict: "user_id" });
         if (saveError) throw saveError;
         const { error: usageError } = await admin.from("widget_tokens").update({ last_used_at: now }).eq("token_hash", tokenHash);
         if (usageError) throw usageError;
