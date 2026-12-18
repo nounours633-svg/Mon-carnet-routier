@@ -248,6 +248,7 @@ Deno.serve(async (req: Request) => {
         work_minutes: work,
         total_minutes: drive + work,
         km,
+        day,
         synced_at: carnet?.updated_at ?? null,
         has_backup: Boolean(carnet),
       });
