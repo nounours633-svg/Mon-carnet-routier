@@ -4,7 +4,7 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
-import android.content.ComponentName;
+import android.content.BroadcastReceiver;\nimport android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -53,41 +53,44 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
         if (ids.length > 0) refreshAsync(context, ids, null);
     }
 
-    private static void refreshAsync(Context context, int[] ids, PendingResult pending) {
+    private static void refreshAsync(Context context, int[] ids, BroadcastReceiver.PendingResult pending) {
         EXECUTOR.execute(() -> {
-            String title = "MON CARNET ROUTIER";
-            String drive = "—", work = "—", total = "—", km = "—";
             try {
-                String token = WidgetTokenStore.read(context);
-                if (token == null) {
-                    drive = "À associer"; work = "Ouvre le carnet"; total = " "; km = " ";
-                } else {
-                    JSONObject request = new JSONObject();
-                    request.put("action", "snapshot");
-                    request.put("token", token);
-                    request.put("date", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
-                    JSONObject result = WidgetApi.post(context, request);
-                    if (!result.optBoolean("has_backup", false)) {
-                        drive = "Aucune sauvegarde"; work = "en ligne"; total = " "; km = " ";
+                String title = "MON CARNET ROUTIER";
+                String drive = "—", work = "—", total = "—", km = "—";
+                try {
+                    String token = WidgetTokenStore.read(context);
+                    if (token == null) {
+                        drive = "À associer"; work = "Ouvre le carnet"; total = " "; km = " ";
                     } else {
-                        drive = formatMinutes(result.optInt("drive_minutes", 0));
-                        work = formatMinutes(result.optInt("work_minutes", 0));
-                        total = formatMinutes(result.optInt("total_minutes", 0));
-                        km = result.optInt("km", 0) + " km";
+                        JSONObject request = new JSONObject();
+                        request.put("action", "snapshot");
+                        request.put("token", token);
+                        request.put("date", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
+                        JSONObject result = WidgetApi.post(context, request);
+                        if (!result.optBoolean("has_backup", false)) {
+                            drive = "Aucune sauvegarde"; work = "en ligne"; total = " "; km = " ";
+                        } else {
+                            drive = formatMinutes(result.optInt("drive_minutes", 0));
+                            work = formatMinutes(result.optInt("work_minutes", 0));
+                            total = formatMinutes(result.optInt("total_minutes", 0));
+                            km = result.optInt("km", 0) + " km";
+                        }
+                    }
+                } catch (Exception error) {
+                    String message = error.getMessage() == null ? "" : error.getMessage();
+                    if (message.toLowerCase(Locale.ROOT).contains("association")) {
+                        WidgetTokenStore.clear(context);
+                        drive = "Association expirée"; work = "Ouvre le carnet"; total = " "; km = " ";
+                    } else {
+                        drive = "Hors connexion"; work = "Actualisation impossible"; total = " "; km = " ";
                     }
                 }
-            } catch (Exception error) {
-                String message = error.getMessage() == null ? "" : error.getMessage();
-                if (message.toLowerCase(Locale.ROOT).contains("association")) {
-                    WidgetTokenStore.clear(context);
-                    drive = "Association expirée"; work = "Ouvre le carnet"; total = " "; km = " ";
-                } else {
-                    drive = "Hors connexion"; work = "Actualisation impossible"; total = " "; km = " ";
-                }
+                AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                for (int id : ids) show(context, manager, id, title, drive, work, total, km);
+            } finally {
+                if (pending != null) pending.finish();
             }
-            AppWidgetManager manager = AppWidgetManager.getInstance(context);
-            for (int id : ids) show(context, manager, id, title, drive, work, total, km);
-            if (pending != null) pending.finish();
         });
     }
 
