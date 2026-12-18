@@ -1879,6 +1879,8 @@ signInBtn?.addEventListener('click', async () => {
 });
 signOutBtn?.addEventListener('click', async () => {
   signOutBtn.disabled = true;
+  // Révoquer les jetons natifs avant de fermer la session Google.
+  try { await authClient.functions.invoke('widget-api', { body: { action: 'revoke_all' } }); } catch (_) {}
   const { error } = await authClient.auth.signOut();
   if (error) noteEl.textContent = error.message;
   signOutBtn.disabled = false;
