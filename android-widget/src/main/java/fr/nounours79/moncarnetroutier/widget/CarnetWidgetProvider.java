@@ -23,12 +23,16 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—");
         scheduleRefresh(context);
-        refreshAsync(context, ids);
+        PendingResult pending = goAsync();
+        refreshAsync(context, ids, pending);
     }
 
     @Override public void onReceive(Context context, Intent intent) {
         if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
-            refreshAll(context);
+            PendingResult pending = goAsync();
+            int[] ids = AppWidgetManager.getInstance(context)
+                    .getAppWidgetIds(new ComponentName(context, CarnetWidgetProvider.class));
+            refreshAsync(context, ids, pending);
             return;
         }
         super.onReceive(context, intent);
@@ -46,11 +50,10 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     public static void refreshAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, CarnetWidgetProvider.class));
-        if (ids.length > 0) refreshAsync(context, ids);
+        if (ids.length > 0) refreshAsync(context, ids, null);
     }
 
-    private static void refreshAsync(Context context, int[] ids) {
-        final PendingResult pending = null;
+    private static void refreshAsync(Context context, int[] ids, PendingResult pending) {
         EXECUTOR.execute(() -> {
             String title = "MON CARNET ROUTIER";
             String drive = "—", work = "—", total = "—", km = "—";
@@ -84,6 +87,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
             }
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             for (int id : ids) show(context, manager, id, title, drive, work, total, km);
+            if (pending != null) pending.finish();
         });
     }
 
