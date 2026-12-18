@@ -76,26 +76,25 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                             JSONObject day = result.optJSONObject("day");
                             if (day != null) {
                                 String start = day.optString("startCity", "");
-                                String startTime = day.optString("departure", "");
                                 String end = day.optString("endCity", "");
-                                String endTime = day.optString("arrival", "");
-                                if (!start.isEmpty() || !startTime.isEmpty()) route = "Départ" + (start.isEmpty() ? "" : " : " + start) + (startTime.isEmpty() ? "" : " à " + startTime);
+                                if (!start.isEmpty()) route = "🚛 Départ : " + start;
                                 org.json.JSONArray ops = day.optJSONArray("operations");
                                 if (ops != null) for (int i = 0; i < ops.length(); i++) {
                                     JSONObject op = ops.optJSONObject(i);
                                     if (op == null) continue;
                                     String type = op.optString("type", "");
-                                    String label = "loading".equals(type) ? "Chargement" : "unloading".equals(type) ? "Déchargement" :
-                                        "trip".equals(type) ? "Trajet" : "pause".equals(type) ? "Pause / repas" :
-                                        "rest".equals(type) ? "Repos / nuitée" : "Attente";
                                     String city = op.optString("city", "");
-                                    String time = op.optString("time", "");
-                                    String event = label + (city.isEmpty() ? "" : " : " + city) + (time.isEmpty() ? "" : " (" + time + ")");
-                                    route += (route.isEmpty() ? "" : "\n") + event;
+                                    String label = "loading".equals(type) ? "📦 Chargement" :
+                                        "unloading".equals(type) ? "📍 Déchargement" :
+                                        "trip".equals(type) ? "🚚 Trajet" :
+                                        "pause".equals(type) ? "🍴 Pause / repas" :
+                                        "rest".equals(type) ? "🛏 Nuitée" : "⏳ Attente";
+                                    if (!city.isEmpty() || "pause".equals(type) || "rest".equals(type)) {
+                                        route += (route.isEmpty() ? "" : "\n") + label + (city.isEmpty() ? "" : " : " + city);
+                                    }
                                 }
-                                if (!end.isEmpty() || !endTime.isEmpty()) route += (route.isEmpty() ? "" : "\n") + "Arrivée" + (end.isEmpty() ? "" : " : " + end) + (endTime.isEmpty() ? "" : " à " + endTime);
+                                if (!end.isEmpty()) route += (route.isEmpty() ? "" : "\n") + "🏁 Arrivée : " + end;
                                 fees = "Frais de route : " + day.optInt("meals", 0) + " repas · " + day.optInt("nights", 0) + " nuitée(s)";
-                                if (route.isEmpty()) route = "Aucune étape renseignée aujourd'hui";
                             }
                         }
                     }
