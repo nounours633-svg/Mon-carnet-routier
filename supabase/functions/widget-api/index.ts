@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
       return reply({ revoked: true });
     }
 
-    if (action === "snapshot" || action === "revoke") {
+    if (action === "snapshot" || action === "revoke" || action === "save_day") {
       const token = String(body?.token ?? "");
       if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return reply({ error: "Widget non associé." }, 401);
       const tokenHash = await sha256(token);
@@ -189,6 +189,47 @@ Deno.serve(async (req: Request) => {
 
       const days = Array.isArray(carnet?.jours) ? carnet.jours : [];
       const day: Record<string, unknown> = days.find((item: Record<string, unknown>) => item?.date === date) ?? {};
+      if (action === "save_day") {
+        const incoming = body?.day;
+        if (!incoming || typeof incoming !== "object" || Array.isArray(incoming) || incoming.date !== date) {
+          return reply({ error: "Journée invalide." }, 400);
+        }
+        const allowed = ["startCity","departure","endCity","arrival","drive","work","km","kmDeduct","meals","nights","remarks","operations"];
+        const clean: Record<string, unknown> = {};
+        for (const key of allowed) if (Object.prototype.hasOwnProperty.call(incoming, key)) clean[key] = incoming[key];
+        for (const key of ["drive","work","km","kmDeduct","meals","nights"]) {
+          if (clean[key] !== undefined && (!Number.isInteger(Number(clean[key])) || Number(clean[key]) < 0 || Number(clean[key]) > 100000)) {
+            return reply({ error: "Valeur numérique invalide : " + key }, 400);
+          }
+          if (clean[key] !== undefined) clean[key] = Number(clean[key]);
+        }
+        for (const key of ["startCity","departure","endCity","arrival","remarks"]) {
+          if (clean[key] !== undefined && (typeof clean[key] !== "string" || clean[key].length > 500)) {
+            return reply({ error: "Texte invalide : " + key }, 400);
+          }
+        }
+        if (clean.operations !== undefined) {
+          if (!Array.isArray(clean.operations) || clean.operations.length > 80) return reply({ error: "Liste d'étapes invalide." }, 400);
+          const validTypes = new Set(["loading","trip","unloading","pause","waiting","rest"]);
+          for (const op of clean.operations as unknown[]) {
+            if (!op || typeof op !== "object" || Array.isArray(op)) return reply({ error: "Étape invalide." }, 400);
+            const item = op as Record<string, unknown>;
+            if (!validTypes.has(String(item.type)) || typeof item.city !== "string" || item.city.length > 200 ||
+                typeof item.time !== "string" || item.time.length > 10) return reply({ error: "Étape invalide." }, 400);
+          }
+        }
+        const existingIndex = days.findIndex((item: Record<string, unknown>) => item?.date === date);
+        const existing = existingIndex >= 0 ? days[existingIndex] : { date, id: "widget-" + crypto.randomUUID() };
+        const merged = { ...existing, ...clean, date };
+        if (existingIndex >= 0) days[existingIndex] = merged; else days.push(merged);
+        const { error: saveError } = await admin.from("carnet_utilisateur")
+          .update({ jours: days, updated_at: now }).eq("user_id", credential.user_id);
+        if (saveError) throw saveError;
+        const { error: usageError } = await admin.from("widget_tokens").update({ last_used_at: now }).eq("token_hash", tokenHash);
+        if (usageError) throw usageError;
+        return reply({ saved: true, date });
+      }
+
       const drive = Math.max(0, Number(day.drive) || 0);
       const work = Math.max(0, Number(day.work) || 0);
       const km = Math.max(0, (Number(day.km) || 0) - (Number(day.kmDeduct) || 0));
