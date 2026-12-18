@@ -79,7 +79,7 @@ public class WidgetEditActivity extends Activity {
         executor.pool.execute(()->{try{
             String token=WidgetTokenStore.read(this); if(token==null) throw new Exception("Widget non associé.");
             JSONObject req=new JSONObject();req.put("action","snapshot");req.put("token",token);req.put("date",date);
-            JSONObject response=WidgetApi.post(this,req); JSONObject day=response.optJSONObject("day");
+            JSONObject response=WidgetApi.post(this,req); JSONObject day=response.optJSONObject("day"); expectedUpdatedAt=response.optString("synced_at","");
             runOnUiThread(()->populate(day));
         }catch(Exception e){runOnUiThread(()->status.setText("Chargement impossible : "+e.getMessage()));}});
     }
