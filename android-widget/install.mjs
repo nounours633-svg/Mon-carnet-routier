@@ -21,6 +21,11 @@ if (!manifest.includes(marker)) {
   const block = `
         ${marker}
         <activity
+            android:name=".widget.WidgetEditActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+        </activity>
+        <activity
             android:name=".widget.WidgetPairingActivity"
             android:exported="true"
             android:excludeFromRecents="true"
