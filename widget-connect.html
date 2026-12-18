@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071426">
+<title>Associer le widget — Mon Carnet Routier</title>
+<style>
+:root{color-scheme:dark;--bg:#090d13;--panel:#102d52;--line:#24517e;--blue:#168cff;--text:#edf5ff;--muted:#b7c8da}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px 16px;background:radial-gradient(ellipse at 90% 0,#263d55 0,transparent 45%),linear-gradient(155deg,#080b10,#171e27 60%,#090d13);color:var(--text);font:16px system-ui,sans-serif}
+main{width:min(100%,520px);margin:7vh auto 0}.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}.logo{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#2398ff,#0752a3);font-size:25px}.brand b{display:block}.brand small{color:var(--muted);letter-spacing:1px}
+.card{padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#102d52,#091a33);box-shadow:0 12px 35px #0006}.card h1{font-size:23px;margin:0 0 10px}.card p{line-height:1.55;color:var(--muted)}button,a{display:block;width:100%;margin-top:12px;padding:14px;border:1px solid #399ce9;border-radius:12px;background:linear-gradient(145deg,#168cff,#075acb);color:white;text-align:center;text-decoration:none;font:700 15px system-ui;cursor:pointer}.secondary{background:#152a42;border-color:#46617d}.code{margin:14px 0;padding:14px;border:1px dashed #6ba9e0;border-radius:12px;text-align:center;font:700 19px ui-monospace,monospace;overflow-wrap:anywhere;letter-spacing:1px}.status{min-height:24px;margin-top:12px;color:#c5e4ff;font-size:14px}.fine{font-size:12px;color:#9eb0c4!important}
+</style>
+</head>
+<body>
+<main>
+ <div class="brand"><div class="logo">🚛</div><div><b>Mon Carnet Routier</b><small>WIDGET ANDROID</small></div></div>
+ <section class="card">
+  <h1>Associer mon widget</h1>
+  <p>Cette opération relie le widget à ton compte Google déjà connecté. Le widget ne recevra que les heures et les kilomètres du jour. Tes autres données restent privées dans ton carnet.</p>
+  <button id="pair">Préparer l'association</button>
+  <div id="code" class="code" hidden></div>
+  <button id="open" class="secondary" hidden>Ouvrir Mon Carnet Routier pour terminer</button>
+  <button id="copy" class="secondary" hidden>Copier le code</button>
+  <div id="status" class="status" role="status">Vérification de la connexion…</div>
+  <p class="fine">Le code expire après 5 minutes et ne peut être utilisé qu'une seule fois. Ne le partage avec personne.</p>
+ </section>
+ <a class="secondary" href="./">Retour à Mon Carnet Routier</a>
+</main>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const supabase = createClient(
+ 'https://rkvyykgnohsoqnurzkvn.supabase.co',
+ 'sb_publishable_ITWXlEN1xzyzNyiuPnFbQw_4zcRlrE2',
+ { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+);
+const pairButton=document.getElementById('pair');
+const openButton=document.getElementById('open');
+const copyButton=document.getElementById('copy');
+const codeBox=document.getElementById('code');
+const status=document.getElementById('status');
+let pairingCode='';
+async function checkSession(){
+ const {data,error}=await supabase.auth.getSession();
+ if(error||!data.session){status.textContent='Connecte-toi d’abord à Google dans Mon Carnet Routier, puis reviens ici.';pairButton.disabled=true;return;}
+ status.textContent='Compte connecté. Tu peux préparer l’association.';
+}
+pairButton.addEventListener('click',async()=>{
+ pairButton.disabled=true;status.textContent='Création d’un code sécurisé…';
+ try{
+  const {data,error}=await supabase.functions.invoke('widget-api',{body:{action:'pair'}});
+  if(error)throw error;
+  if(!data?.code)throw new Error('Le service n’a pas fourni de code.');
+  pairingCode=data.code;
+  codeBox.textContent=pairingCode;codeBox.hidden=false;
+  openButton.hidden=false;copyButton.hidden=false;
+  status.textContent='Code prêt. Ouvre l’application pour terminer l’association.';
+ }catch(error){status.textContent=error.message||'Impossible de préparer l’association.';pairButton.disabled=false;}
+});
+openButton.addEventListener('click',()=>{
+ if(!pairingCode)return;
+ location.href='moncarnetroutier://widget-pair?code='+encodeURIComponent(pairingCode);
+});
+copyButton.addEventListener('click',async()=>{
+ if(!pairingCode)return;
+ try{await navigator.clipboard.writeText(pairingCode);status.textContent='Code copié. Tu peux le coller dans l’écran d’association du widget.';}
+ catch{status.textContent='Sélectionne le code affiché pour le copier.';}
+});
+checkSession();
+</script>
+</body>
+</html>
