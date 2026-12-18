@@ -1,0 +1,5 @@
+[functions.widget-api]
+# The endpoint accepts three credential types: user JWT for pairing,
+# one-time pairing code for redemption, and opaque widget token for snapshots.
+# Authentication is validated inside the handler for each action.
+verify_jwt = false
