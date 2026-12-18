@@ -20,8 +20,8 @@ final class WidgetApi {
         try {
             connection = (HttpURLConnection) new URL(ENDPOINT).openConnection();
             connection.setRequestMethod("POST");
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(10000);
+            connection.setConnectTimeout(4000);
+            connection.setReadTimeout(5000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setRequestProperty("apikey", PUBLISHABLE_KEY);
