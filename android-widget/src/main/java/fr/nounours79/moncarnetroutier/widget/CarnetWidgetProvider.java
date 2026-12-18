@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.widget.RemoteViews;
+import fr.nounours79.moncarnetroutier.R;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
