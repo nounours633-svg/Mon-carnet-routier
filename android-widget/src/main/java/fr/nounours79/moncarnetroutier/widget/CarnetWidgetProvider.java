@@ -22,7 +22,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—");
+        for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—", "");
         BroadcastReceiver.PendingResult pending = goAsync();
         refreshAsync(context, ids, pending);
     }
@@ -48,7 +48,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
         EXECUTOR.execute(() -> {
             try {
                 String title = "MON CARNET ROUTIER";
-                String drive = "—", work = "—", total = "—", km = "—";
+                String drive = "—", work = "—", total = "—", km = "—", route = "";
                 try {
                     String token = WidgetTokenStore.read(context);
                     if (token == null) {
@@ -66,6 +66,23 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                             work = formatMinutes(result.optInt("work_minutes", 0));
                             total = formatMinutes(result.optInt("total_minutes", 0));
                             km = result.optInt("km", 0) + " km";
+                            JSONObject day = result.optJSONObject("day");
+                            if (day != null) {
+                                String start = day.optString("startCity", "");
+                                String end = day.optString("endCity", "");
+                                if (!start.isEmpty()) route = "Départ : " + start;
+                                org.json.JSONArray ops = day.optJSONArray("operations");
+                                if (ops != null) for (int i = 0; i < Math.min(ops.length(), 3); i++) {
+                                    JSONObject op = ops.optJSONObject(i);
+                                    if (op == null) continue;
+                                    String type = op.optString("type", "");
+                                    String label = "loading".equals(type) ? "Chargement" : "unloading".equals(type) ? "Déchargement" :
+                                        "trip".equals(type) ? "Trajet" : "pause".equals(type) ? "Pause" : "rest".equals(type) ? "Nuitée" : "Attente";
+                                    String city = op.optString("city", "");
+                                    route += (route.isEmpty() ? "" : " • ") + label + (city.isEmpty() ? "" : " : " + city);
+                                }
+                                if (!end.isEmpty()) route += (route.isEmpty() ? "" : " • ") + "Arrivée : " + end;
+                            }
                         }
                     }
                 } catch (Exception error) {
@@ -78,7 +95,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                     }
                 }
                 AppWidgetManager manager = AppWidgetManager.getInstance(context);
-                for (int id : ids) show(context, manager, id, title, drive, work, total, km);
+                for (int id : ids) show(context, manager, id, title, drive, work, total, km, route);
             } finally {
                 if (pending != null) pending.finish();
             }
@@ -91,13 +108,14 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     }
 
     private static void show(Context context, AppWidgetManager manager, int id,
-                             String title, String drive, String work, String total, String km) {
+                             String title, String drive, String work, String total, String km, String route) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.carnet_widget);
         views.setTextViewText(R.id.widget_title, title);
         views.setTextViewText(R.id.widget_drive, drive);
         views.setTextViewText(R.id.widget_work, work);
         views.setTextViewText(R.id.widget_total, total);
         views.setTextViewText(R.id.widget_km, km);
+        views.setTextViewText(R.id.widget_route, route.isEmpty() ? "Ajoute ta journée avec le bouton Modifier" : route);
 
         Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         if (launch != null) {
@@ -105,6 +123,10 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
             views.setOnClickPendingIntent(R.id.widget_root, open);
         }
+        Intent edit = new Intent(context, WidgetEditActivity.class);
+        PendingIntent editPending = PendingIntent.getActivity(context, 300 + id, edit,
+                PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+        views.setOnClickPendingIntent(R.id.widget_edit, editPending);
         Intent refresh = new Intent(context, CarnetWidgetProvider.class).setAction(ACTION_REFRESH);
         PendingIntent refreshPending = PendingIntent.getBroadcast(context, 200 + id, refresh,
                 PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
