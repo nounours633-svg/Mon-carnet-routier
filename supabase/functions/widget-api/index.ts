@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
       if (carnetError) throw carnetError;
 
       const days = Array.isArray(carnet?.jours) ? carnet.jours : [];
-      const day = days.find((item: Record<string, unknown>) => item?.date === date) ?? {};
+      const day: Record<string, unknown> = days.find((item: Record<string, unknown>) => item?.date === date) ?? {};
       const drive = Math.max(0, Number(day.drive) || 0);
       const work = Math.max(0, Number(day.work) || 0);
       const km = Math.max(0, (Number(day.km) || 0) - (Number(day.kmDeduct) || 0));
