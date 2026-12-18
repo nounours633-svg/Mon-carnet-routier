@@ -2,7 +2,7 @@
 
 ## Règle de sécurité du projet
 
-Ce travail est isolé sur la branche `feature/widget-android`, créée depuis `android-play-build`.
+Ce travail est isolé sur la branche `feature/widget-android-current`, créée depuis `android-play-build`.
 Ne jamais modifier ni fusionner automatiquement vers `main`. Ne jamais remplacer la version actuellement distribuée sur Google Play sans accord explicite du propriétaire.
 
 ## Objectif fonctionnel
@@ -33,6 +33,16 @@ Les valeurs doivent provenir des données du compte connecté et être séparée
 5. Adapter la compilation Android pour inclure le code natif sans que `bubblewrap update` l'efface.
 6. Compiler et tester l'APK/AAB sur une branche dédiée. Vérifier la continuité du package et de la signature avant toute publication.
 7. N'intégrer aucune modification à `main` et ne publier aucune mise à jour Play Store sans autorisation explicite.
+
+## Avancement du 18/12/2026
+
+- Branche de travail actuelle : `feature/widget-android-current`, créée depuis `main` pour conserver la version web actuelle.
+- La page `widget-connect.html` et son accès depuis la section Sauvegarde sont préparés sur cette branche.
+- Le code natif du widget, le stockage chiffré du jeton dans Android Keystore et le script de greffe après génération Bubblewrap sont ajoutés.
+- Le service Edge Function et le SQL des deux tables de jetons sont écrits, mais **pas déployés et pas exécutés** dans Supabase.
+- La compilation Android de test a commencé sur cette branche. Elle ne publie rien sur Google Play.
+- Version Android réservée à cette future compilation : 1.0.2, code 3.
+- La branche `main`, la sauvegarde existante, le service de connexion et la version Play actuelle n'ont pas été modifiés.
 
 ## Blocage à résoudre
 
