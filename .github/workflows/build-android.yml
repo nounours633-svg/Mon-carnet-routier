@@ -1,4 +1,5 @@
 name: Build Android App Bundle
+# Widget test build: native sources are applied after Bubblewrap regenerates the TWA.
 
 on:
   workflow_dispatch:
