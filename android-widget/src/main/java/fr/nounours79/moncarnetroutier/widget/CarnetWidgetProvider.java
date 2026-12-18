@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 
 public class CarnetWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_REFRESH = "fr.nounours79.moncarnetroutier.widget.REFRESH";
+    public static final String ACTION_EDIT = "fr.nounours79.moncarnetroutier.widget.EDIT";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -28,6 +29,12 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
+        if (intent != null && ACTION_EDIT.equals(intent.getAction())) {
+            Intent edit = new Intent(context, WidgetEditActivity.class);
+            edit.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(edit);
+            return;
+        }
         if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
             PendingResult pending = goAsync();
             int[] ids = AppWidgetManager.getInstance(context)
@@ -123,8 +130,8 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
             views.setOnClickPendingIntent(R.id.widget_root, open);
         }
-        Intent edit = new Intent(context, WidgetEditActivity.class);
-        PendingIntent editPending = PendingIntent.getActivity(context, 300 + id, edit,
+        Intent edit = new Intent(context, CarnetWidgetProvider.class).setAction(ACTION_EDIT);
+        PendingIntent editPending = PendingIntent.getBroadcast(context, 300 + id, edit,
                 PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
         views.setOnClickPendingIntent(R.id.widget_edit, editPending);
         Intent refresh = new Intent(context, CarnetWidgetProvider.class).setAction(ACTION_REFRESH);
