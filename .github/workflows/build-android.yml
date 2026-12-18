@@ -8,6 +8,7 @@ on:
     branches:
       - android-play-build
       - feature/widget-android-current
+      - test/widget-android-separe
 
 permissions:
   contents: read
@@ -83,7 +84,7 @@ jobs:
       - name: Upload Android build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mon-carnet-routier-android
+          name: mon-carnet-routier-widget-test
           path: |
             app-release-bundle.aab
             app-release-signed.apk
