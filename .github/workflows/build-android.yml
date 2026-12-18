@@ -26,6 +26,16 @@ jobs:
             ghcr.io/googlechromelabs/bubblewrap:latest \
             update --skipVersionUpgrade --manifest=/workspace/twa-manifest.json
 
+      - name: Add native Android widget sources
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --entrypoint node \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            ghcr.io/googlechromelabs/bubblewrap:latest \
+            /workspace/android-widget/install.mjs
+
       - name: Check signing secrets
         shell: bash
         env:
