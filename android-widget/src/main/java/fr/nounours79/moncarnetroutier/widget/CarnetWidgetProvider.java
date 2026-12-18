@@ -22,7 +22,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—");
-        PendingResult pending = goAsync();
+        BroadcastReceiver.PendingResult pending = goAsync();
         refreshAsync(context, ids, pending);
     }
 
@@ -117,10 +117,4 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
 
 
 
-    private static void scheduleRefresh(Context context) {
-        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarms == null) return;
-        alarms.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + 15 * 60 * 1000L,
-                30 * 60 * 1000L, refreshPendingIntent(context));
-    }
 }
