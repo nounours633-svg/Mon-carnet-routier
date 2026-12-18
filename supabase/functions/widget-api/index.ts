@@ -190,6 +190,11 @@ Deno.serve(async (req: Request) => {
       const days = Array.isArray(carnet?.jours) ? carnet.jours : [];
       const day: Record<string, unknown> = days.find((item: Record<string, unknown>) => item?.date === date) ?? {};
       if (action === "save_day") {
+        const expectedUpdatedAt = body?.expected_updated_at ?? null;
+        const currentUpdatedAt = carnet?.updated_at ?? null;
+        if (expectedUpdatedAt !== currentUpdatedAt) {
+          return reply({ error: "Le carnet a été modifié ailleurs depuis son ouverture. Actualise le widget et recommence pour éviter d'écraser des données." }, 409);
+        }
         const incoming = body?.day;
         if (!incoming || typeof incoming !== "object" || Array.isArray(incoming) || incoming.date !== date) {
           return reply({ error: "Journée invalide." }, 400);
