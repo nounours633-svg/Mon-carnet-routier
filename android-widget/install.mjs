@@ -43,6 +43,7 @@ if (!manifest.includes(marker)) {
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="fr.nounours79.moncarnetroutier.widget.REFRESH" />
+                <action android:name="fr.nounours79.moncarnetroutier.widget.EDIT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
