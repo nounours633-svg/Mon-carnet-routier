@@ -21,12 +21,12 @@ if (!manifest.includes(marker)) {
   const block = `
         ${marker}
         <activity
-            android:name=".widget.WidgetEditActivity"
+            android:name="fr.nounours79.moncarnetroutier.widget.WidgetEditActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar">
         </activity>
         <activity
-            android:name=".widget.WidgetPairingActivity"
+            android:name="fr.nounours79.moncarnetroutier.widget.WidgetPairingActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -38,7 +38,7 @@ if (!manifest.includes(marker)) {
             </intent-filter>
         </activity>
         <receiver
-            android:name=".widget.CarnetWidgetProvider"
+            android:name="fr.nounours79.moncarnetroutier.widget.CarnetWidgetProvider"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
