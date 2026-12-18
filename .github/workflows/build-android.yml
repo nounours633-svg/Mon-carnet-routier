@@ -5,7 +5,8 @@ on:
   pull_request:
   push:
     branches:
-      - android-play-build\n      - feature/widget-android-current
+      - android-play-build
+      - feature/widget-android-current
 
 permissions:
   contents: read
