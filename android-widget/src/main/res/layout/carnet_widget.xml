@@ -31,24 +31,7 @@
             android:text="↻"
             android:textColor="#FFFFFF"
             android:textSize="20sp" />
-        <TextView
-        android:id="@+id/widget_route"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:maxLines="3"
-        android:ellipsize="end"
-        android:text="Chronologie de la journée"
-        android:textColor="#C5DDF5"
-        android:textSize="11sp" />
-    <Button
-        android:id="@+id/widget_edit"
-        android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="8dp"
-        android:text="＋ Modifier ma journée"
-        android:textAllCaps="false" />
-</LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
@@ -69,20 +52,40 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Conduite" android:textColor="#AFC2D8" android:textSize="11sp" />
-            <TextView android:id="@+id/widget_drive" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="0 h 00" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Conduite"
+                android:textColor="#AFC2D8"
+                android:textSize="11sp" />
+            <TextView
+                android:id="@+id/widget_drive"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0 h 00"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Travail" android:textColor="#AFC2D8" android:textSize="11sp" />
-            <TextView android:id="@+id/widget_work" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="0 h 00" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Travail"
+                android:textColor="#AFC2D8"
+                android:textSize="11sp" />
+            <TextView
+                android:id="@+id/widget_work"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0 h 00"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
@@ -92,13 +95,50 @@
         android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="TOTAL" android:textColor="#8EB8E0" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:id="@+id/widget_total" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:gravity="end" android:text="0 h 00"
-            android:textColor="#7DC7FF" android:textSize="20sp" android:textStyle="bold" />
-        <TextView android:id="@+id/widget_km" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="12dp" android:text="0 km"
-            android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TOTAL"
+            android:textColor="#8EB8E0"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/widget_total"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:text="0 h 00"
+            android:textColor="#7DC7FF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/widget_km"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="0 km"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_route"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:maxLines="3"
+        android:ellipsize="end"
+        android:text="Chronologie de la journée"
+        android:textColor="#C5DDF5"
+        android:textSize="11sp" />
+
+    <Button
+        android:id="@+id/widget_edit"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="8dp"
+        android:text="＋ Modifier ma journée"
+        android:textAllCaps="false" />
 </LinearLayout>
