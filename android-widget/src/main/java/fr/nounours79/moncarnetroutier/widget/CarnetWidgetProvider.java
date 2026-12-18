@@ -23,7 +23,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—", "");
+        for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—", "Frais de route : —", "");
         BroadcastReceiver.PendingResult pending = goAsync();
         refreshAsync(context, ids, pending);
     }
@@ -55,11 +55,11 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
         EXECUTOR.execute(() -> {
             try {
                 String title = "MON CARNET ROUTIER";
-                String drive = "—", work = "—", total = "—", km = "—", route = "";
+                String drive = "—", work = "—", total = "—", km = "—", route = "", fees = "Frais de route : —";
                 try {
                     String token = WidgetTokenStore.read(context);
                     if (token == null) {
-                        drive = "À associer"; work = "Ouvre le carnet"; total = " "; km = " ";
+                        drive = "À associer"; work = "Ouvre le carnet"; total = " "; km = " "; fees = "Frais de route : —";
                     } else {
                         JSONObject request = new JSONObject();
                         request.put("action", "snapshot");
@@ -67,7 +67,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                         request.put("date", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
                         JSONObject result = WidgetApi.post(context, request);
                         if (!result.optBoolean("has_backup", false)) {
-                            drive = "Aucune sauvegarde"; work = "en ligne"; total = " "; km = " ";
+                            drive = "Aucune sauvegarde"; work = "en ligne"; total = " "; km = " "; fees = "Frais de route : —";
                         } else {
                             drive = formatMinutes(result.optInt("drive_minutes", 0));
                             work = formatMinutes(result.optInt("work_minutes", 0));
@@ -76,19 +76,26 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                             JSONObject day = result.optJSONObject("day");
                             if (day != null) {
                                 String start = day.optString("startCity", "");
+                                String startTime = day.optString("departure", "");
                                 String end = day.optString("endCity", "");
-                                if (!start.isEmpty()) route = "Départ : " + start;
+                                String endTime = day.optString("arrival", "");
+                                if (!start.isEmpty() || !startTime.isEmpty()) route = "Départ" + (start.isEmpty() ? "" : " : " + start) + (startTime.isEmpty() ? "" : " à " + startTime);
                                 org.json.JSONArray ops = day.optJSONArray("operations");
-                                if (ops != null) for (int i = 0; i < Math.min(ops.length(), 3); i++) {
+                                if (ops != null) for (int i = 0; i < ops.length(); i++) {
                                     JSONObject op = ops.optJSONObject(i);
                                     if (op == null) continue;
                                     String type = op.optString("type", "");
                                     String label = "loading".equals(type) ? "Chargement" : "unloading".equals(type) ? "Déchargement" :
-                                        "trip".equals(type) ? "Trajet" : "pause".equals(type) ? "Pause" : "rest".equals(type) ? "Nuitée" : "Attente";
+                                        "trip".equals(type) ? "Trajet" : "pause".equals(type) ? "Pause / repas" :
+                                        "rest".equals(type) ? "Repos / nuitée" : "Attente";
                                     String city = op.optString("city", "");
-                                    route += (route.isEmpty() ? "" : " • ") + label + (city.isEmpty() ? "" : " : " + city);
+                                    String time = op.optString("time", "");
+                                    String event = label + (city.isEmpty() ? "" : " : " + city) + (time.isEmpty() ? "" : " (" + time + ")");
+                                    route += (route.isEmpty() ? "" : "\n") + event;
                                 }
-                                if (!end.isEmpty()) route += (route.isEmpty() ? "" : " • ") + "Arrivée : " + end;
+                                if (!end.isEmpty() || !endTime.isEmpty()) route += (route.isEmpty() ? "" : "\n") + "Arrivée" + (end.isEmpty() ? "" : " : " + end) + (endTime.isEmpty() ? "" : " à " + endTime);
+                                fees = "Frais de route : " + day.optInt("meals", 0) + " repas · " + day.optInt("nights", 0) + " nuitée(s)";
+                                if (route.isEmpty()) route = "Aucune étape renseignée aujourd'hui";
                             }
                         }
                     }
@@ -96,13 +103,13 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
                     String message = error.getMessage() == null ? "" : error.getMessage();
                     if (message.toLowerCase(Locale.ROOT).contains("association")) {
                         WidgetTokenStore.clear(context);
-                        drive = "Association expirée"; work = "Ouvre le carnet"; total = " "; km = " ";
+                        drive = "Association expirée"; work = "Ouvre le carnet"; total = " "; km = " "; fees = "Frais de route : —";
                     } else {
-                        drive = "Hors connexion"; work = "Actualisation impossible"; total = " "; km = " ";
+                        drive = "Hors connexion"; work = "Actualisation impossible"; total = " "; km = " "; fees = "Frais de route : —";
                     }
                 }
                 AppWidgetManager manager = AppWidgetManager.getInstance(context);
-                for (int id : ids) show(context, manager, id, title, drive, work, total, km, route);
+                for (int id : ids) show(context, manager, id, title, drive, work, total, km, fees, route);
             } finally {
                 if (pending != null) pending.finish();
             }
@@ -115,13 +122,14 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
     }
 
     private static void show(Context context, AppWidgetManager manager, int id,
-                             String title, String drive, String work, String total, String km, String route) {
+                             String title, String drive, String work, String total, String km, String fees, String route) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.carnet_widget);
         views.setTextViewText(R.id.widget_title, title);
         views.setTextViewText(R.id.widget_drive, drive);
         views.setTextViewText(R.id.widget_work, work);
         views.setTextViewText(R.id.widget_total, total);
         views.setTextViewText(R.id.widget_km, km);
+        views.setTextViewText(R.id.widget_fees, fees);
         views.setTextViewText(R.id.widget_route, route.isEmpty() ? "Ajoute ta journée avec le bouton Modifier" : route);
 
         Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
