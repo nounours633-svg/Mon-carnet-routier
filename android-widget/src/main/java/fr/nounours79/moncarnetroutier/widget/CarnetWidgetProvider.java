@@ -1,6 +1,5 @@
 package fr.nounours79.moncarnetroutier.widget;
 
-import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -23,7 +22,6 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—");
-        scheduleRefresh(context);
         PendingResult pending = goAsync();
         refreshAsync(context, ids, pending);
     }
@@ -37,15 +35,6 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
             return;
         }
         super.onReceive(context, intent);
-    }
-
-    @Override public void onEnabled(Context context) {
-        scheduleRefresh(context);
-    }
-
-    @Override public void onDisabled(Context context) {
-        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarms != null) alarms.cancel(refreshPendingIntent(context));
     }
 
     public static void refreshAll(Context context) {
@@ -126,11 +115,7 @@ public class CarnetWidgetProvider extends AppWidgetProvider {
         return Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
     }
 
-    private static PendingIntent refreshPendingIntent(Context context) {
-        Intent intent = new Intent(context, CarnetWidgetProvider.class).setAction(ACTION_REFRESH);
-        return PendingIntent.getBroadcast(context, 9876, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
-    }
+
 
     private static void scheduleRefresh(Context context) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
