@@ -3,12 +3,17 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const rawPublishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}";
-let publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+let publishableKey = Deno.env.get("SUPABASE_ANON_KEY")
+  ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
+  ?? "";
 try {
   const keys = JSON.parse(rawPublishableKeys);
-  publishableKey = keys.default ?? publishableKey;
+  const defaultKeyEnvName = keys.default;
+  if (typeof defaultKeyEnvName === "string" && defaultKeyEnvName.length > 0) {
+    publishableKey = Deno.env.get(defaultKeyEnvName) ?? publishableKey;
+  }
 } catch {
-  // Older projects expose SUPABASE_ANON_KEY instead.
+  // Older projects expose SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY directly.
 }
 
 if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !publishableKey) {
@@ -171,7 +176,9 @@ Deno.serve(async (req: Request) => {
       const work = Math.max(0, Number(day.work) || 0);
       const km = Math.max(0, (Number(day.km) || 0) - (Number(day.kmDeduct) || 0));
 
-      await admin.from("widget_tokens").update({ last_used_at: now }).eq("token_hash", tokenHash);
+      const { error: usageError } = await admin.from("widget_tokens")
+        .update({ last_used_at: now }).eq("token_hash", tokenHash);
+      if (usageError) throw usageError;
       return reply({
         date,
         drive_minutes: drive,
