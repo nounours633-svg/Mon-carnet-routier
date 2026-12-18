@@ -5,5 +5,5 @@
     android:initialLayout="@layout/carnet_widget"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:description="@string/carnet_widget_description" />
