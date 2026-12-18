@@ -18,7 +18,7 @@ public class WidgetEditActivity extends Activity {
     private EditText startCity, departure, endCity, arrival, drive, work, km, kmDeduct, meals, nights, remarks;
     private TextView status;
     private final List<OperationFields> rows = new ArrayList<>();
-    private String date;
+    private String date, expectedUpdatedAt = "";
 
     static class ExecutorServiceHolder { final java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newSingleThreadExecutor(); }
     static class OperationFields { Spinner type; EditText time, city; }
@@ -106,7 +106,7 @@ public class WidgetEditActivity extends Activity {
             JSONArray ops=new JSONArray();String[] keys={"loading","trip","unloading","pause","waiting","rest"};
             for(OperationFields f:rows){JSONObject o=new JSONObject();o.put("type",keys[f.type.getSelectedItemPosition()]);o.put("time",f.time.getText().toString().trim());o.put("city",f.city.getText().toString().trim());if(!o.optString("city").isEmpty()||!o.optString("time").isEmpty())ops.put(o);}
             day.put("operations",ops);status.setText("Enregistrement…");
-            executor.pool.execute(()->{try{String token=WidgetTokenStore.read(this);JSONObject req=new JSONObject();req.put("action","save_day");req.put("token",token);req.put("date",date);req.put("day",day);WidgetApi.post(this,req);runOnUiThread(()->{status.setText("Journée enregistrée. Le widget va s’actualiser.");CarnetWidgetProvider.refreshAll(this);});}catch(Exception e){runOnUiThread(()->status.setText("Erreur : "+e.getMessage()));}});
+            executor.pool.execute(()->{try{String token=WidgetTokenStore.read(this);JSONObject req=new JSONObject();req.put("action","save_day");req.put("token",token);req.put("date",date);req.put("day",day);req.put("expected_updated_at",expectedUpdatedAt);WidgetApi.post(this,req);runOnUiThread(()->{status.setText("Journée enregistrée. Le widget va s’actualiser.");CarnetWidgetProvider.refreshAll(this);});}catch(Exception e){runOnUiThread(()->status.setText("Erreur : "+e.getMessage()));}});
         } catch(Exception e){status.setText(e.getMessage());}
     }
     @Override protected void onDestroy(){executor.pool.shutdownNow();super.onDestroy();}
