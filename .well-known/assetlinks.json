@@ -3,8 +3,8 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "io.github.nounours633_svg.twa",
-      "sha256_cert_fingerprints": ["AC:9E:25:F9:34:CC:EA:9A:57:6E:A1:03:20:57:D5:C5:6A:8C:9E:3F:F4:1C:D9:48:EB:7E:B1:DF:C9:74:F0:D7"]
+      "package_name": "fr.nounours79.moncarnetroutier",
+      "sha256_cert_fingerprints": ["3A:68:F4:EC:7F:A8:20:DE:E8:1F:8D:A7:A3:A6:8E:A6:7F:63:AC:CF:9E:A0:06:67:33:D5:F1:3A:54:9A:B1:20"]
     }
   }
 ]
