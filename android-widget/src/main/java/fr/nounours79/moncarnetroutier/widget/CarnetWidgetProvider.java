@@ -1,0 +1,133 @@
+package fr.nounours79.moncarnetroutier.widget;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.widget.RemoteViews;
+import org.json.JSONObject;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class CarnetWidgetProvider extends AppWidgetProvider {
+    public static final String ACTION_REFRESH = "fr.nounours79.moncarnetroutier.widget.REFRESH";
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+
+    @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+        for (int id : ids) show(context, manager, id, "Actualisation…", "—", "—", "—", "—");
+        scheduleRefresh(context);
+        refreshAsync(context, ids);
+    }
+
+    @Override public void onReceive(Context context, Intent intent) {
+        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+            refreshAll(context);
+            return;
+        }
+        super.onReceive(context, intent);
+    }
+
+    @Override public void onEnabled(Context context) {
+        scheduleRefresh(context);
+    }
+
+    @Override public void onDisabled(Context context) {
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms != null) alarms.cancel(refreshPendingIntent(context));
+    }
+
+    public static void refreshAll(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, CarnetWidgetProvider.class));
+        if (ids.length > 0) refreshAsync(context, ids);
+    }
+
+    private static void refreshAsync(Context context, int[] ids) {
+        final PendingResult pending = null;
+        EXECUTOR.execute(() -> {
+            String title = "MON CARNET ROUTIER";
+            String drive = "—", work = "—", total = "—", km = "—";
+            try {
+                String token = WidgetTokenStore.read(context);
+                if (token == null) {
+                    drive = "À associer"; work = "Ouvre le carnet"; total = " "; km = " ";
+                } else {
+                    JSONObject request = new JSONObject();
+                    request.put("action", "snapshot");
+                    request.put("token", token);
+                    request.put("date", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
+                    JSONObject result = WidgetApi.post(context, request);
+                    if (!result.optBoolean("has_backup", false)) {
+                        drive = "Aucune sauvegarde"; work = "en ligne"; total = " "; km = " ";
+                    } else {
+                        drive = formatMinutes(result.optInt("drive_minutes", 0));
+                        work = formatMinutes(result.optInt("work_minutes", 0));
+                        total = formatMinutes(result.optInt("total_minutes", 0));
+                        km = result.optInt("km", 0) + " km";
+                    }
+                }
+            } catch (Exception error) {
+                String message = error.getMessage() == null ? "" : error.getMessage();
+                if (message.toLowerCase(Locale.ROOT).contains("association")) {
+                    WidgetTokenStore.clear(context);
+                    drive = "Association expirée"; work = "Ouvre le carnet"; total = " "; km = " ";
+                } else {
+                    drive = "Hors connexion"; work = "Actualisation impossible"; total = " "; km = " ";
+                }
+            }
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            for (int id : ids) show(context, manager, id, title, drive, work, total, km);
+        });
+    }
+
+    private static String formatMinutes(int minutes) {
+        int safe = Math.max(0, minutes);
+        return (safe / 60) + " h " + String.format(Locale.FRANCE, "%02d", safe % 60);
+    }
+
+    private static void show(Context context, AppWidgetManager manager, int id,
+                             String title, String drive, String work, String total, String km) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.carnet_widget);
+        views.setTextViewText(R.id.widget_title, title);
+        views.setTextViewText(R.id.widget_drive, drive);
+        views.setTextViewText(R.id.widget_work, work);
+        views.setTextViewText(R.id.widget_total, total);
+        views.setTextViewText(R.id.widget_km, km);
+
+        Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (launch != null) {
+            PendingIntent open = PendingIntent.getActivity(context, 100 + id, launch,
+                    PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+            views.setOnClickPendingIntent(R.id.widget_root, open);
+        }
+        Intent refresh = new Intent(context, CarnetWidgetProvider.class).setAction(ACTION_REFRESH);
+        PendingIntent refreshPending = PendingIntent.getBroadcast(context, 200 + id, refresh,
+                PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+        views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending);
+        manager.updateAppWidget(id, views);
+    }
+
+    private static int immutableFlag() {
+        return Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+    }
+
+    private static PendingIntent refreshPendingIntent(Context context) {
+        Intent intent = new Intent(context, CarnetWidgetProvider.class).setAction(ACTION_REFRESH);
+        return PendingIntent.getBroadcast(context, 9876, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+    }
+
+    private static void scheduleRefresh(Context context) {
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms == null) return;
+        alarms.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + 15 * 60 * 1000L,
+                30 * 60 * 1000L, refreshPendingIntent(context));
+    }
+}
