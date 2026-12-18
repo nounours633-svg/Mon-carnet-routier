@@ -31,7 +31,24 @@
             android:text="↻"
             android:textColor="#FFFFFF"
             android:textSize="20sp" />
-    </LinearLayout>
+        <TextView
+        android:id="@+id/widget_route"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:maxLines="3"
+        android:ellipsize="end"
+        android:text="Chronologie de la journée"
+        android:textColor="#C5DDF5"
+        android:textSize="11sp" />
+    <Button
+        android:id="@+id/widget_edit"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="8dp"
+        android:text="＋ Modifier ma journée"
+        android:textAllCaps="false" />
+</LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
