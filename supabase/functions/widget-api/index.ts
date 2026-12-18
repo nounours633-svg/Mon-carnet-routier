@@ -141,6 +141,18 @@ Deno.serve(async (req: Request) => {
       return reply({ token, expires_at: expiresAt });
     }
 
+    if (action === "revoke_all") {
+      const userId = await authenticatedUserId(req);
+      if (!userId) return reply({ error: "Connexion expirée." }, 401);
+      const now = new Date().toISOString();
+      const { error } = await admin.from("widget_tokens")
+        .update({ revoked_at: now })
+        .eq("user_id", userId)
+        .is("revoked_at", null);
+      if (error) throw error;
+      return reply({ revoked: true });
+    }
+
     if (action === "snapshot" || action === "revoke") {
       const token = String(body?.token ?? "");
       if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return reply({ error: "Widget non associé." }, 401);
