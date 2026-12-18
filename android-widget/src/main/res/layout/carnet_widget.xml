@@ -124,11 +124,21 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/widget_fees"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Frais de route : 0 repas · 0 nuitée"
+        android:textColor="#FFD58A"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
         android:id="@+id/widget_route"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:maxLines="3"
+        android:maxLines="6"
         android:ellipsize="end"
         android:text="Chronologie de la journée"
         android:textColor="#C5DDF5"
