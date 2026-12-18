@@ -138,11 +138,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:maxLines="6"
+        android:maxLines="18"
         android:ellipsize="end"
         android:text="Chronologie de la journée"
         android:textColor="#C5DDF5"
-        android:textSize="11sp" />
+        android:textSize="13sp" />
 
     <Button
         android:id="@+id/widget_edit"
