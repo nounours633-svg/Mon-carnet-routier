@@ -1,26 +1,31 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const rawPublishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}";
+const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}";
 let publishableKey = Deno.env.get("SUPABASE_ANON_KEY")
   ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
   ?? "";
+let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
+  ?? Deno.env.get("SUPABASE_SECRET_KEY")
+  ?? "";
 try {
   const keys = JSON.parse(rawPublishableKeys);
-  const defaultKeyEnvName = keys.default;
-  if (typeof defaultKeyEnvName === "string" && defaultKeyEnvName.length > 0) {
-    publishableKey = Deno.env.get(defaultKeyEnvName) ?? publishableKey;
-  }
+  publishableKey = keys.default ?? publishableKey;
 } catch {
   // Older projects expose SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY directly.
 }
-
-if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !publishableKey) {
+try {
+  const keys = JSON.parse(rawSecretKeys);
+  serviceRoleKey = keys.default ?? serviceRoleKey;
+} catch {
+  // Older projects expose SUPABASE_SERVICE_ROLE_KEY directly.
+}
+if (!SUPABASE_URL || !serviceRoleKey || !publishableKey) {
   throw new Error("Missing Supabase function environment variables.");
 }
 
-const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const admin = createClient(SUPABASE_URL, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
 
